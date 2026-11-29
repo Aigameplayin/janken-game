@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="description" content="5本先取で勝ち抜く、じゃんけんトーナメントゲーム。">
+<title>じゃんけんトーナメント</title>
+<style>
+:root{--bg:#fff7e6;--card:#ffffff;--text:#2b2118;--sub:#7a6a58;--accent:#e4572e;--win:#2e9e5b;--lose:#d33f49;--line:#eadcc4;--on:#fff;
+box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#1b1713;--card:#2a241d;--text:#f5ebdc;--sub:#b5a690;--accent:#ff7a4d;--win:#4cc27f;--lose:#ff6b74;--line:#403628}}
+:root[data-theme="dark"]{--bg:#1b1713;--card:#2a241d;--text:#f5ebdc;--sub:#b5a690;--accent:#ff7a4d;--win:#4cc27f;--lose:#ff6b74;--line:#403628}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font-family:"Hiragino Sans","Noto Sans JP",system-ui,sans-serif;min-height:100vh;display:flex;justify-content:center}
+main{width:100%;max-width:520px;padding:20px 16px 32px;text-align:center}
+h1{font-size:1.6rem;margin:8px 0}
+.sub{color:var(--sub);font-size:.9rem}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;margin:14px 0}
+.stages{display:flex;gap:4px;overflow-x:auto;padding-bottom:4px}
+.stages div{flex:1;min-width:62px;font-size:.7rem;padding:6px 2px;border-radius:8px;background:var(--card);border:1px solid var(--line);color:var(--sub)}
+.stages .done{background:var(--win);color:var(--on);border-color:var(--win)}
+.stages .now{background:var(--accent);color:var(--on);border-color:var(--accent);font-weight:bold}
+.score{display:flex;justify-content:space-around;align-items:center}
+.score b{font-size:2.6rem;display:block}
+.score span{font-size:.85rem;color:var(--sub)}
+.arena{display:flex;justify-content:space-around;align-items:center;font-size:4.5rem;min-height:110px}
+.arena small{display:block;font-size:.8rem;color:var(--sub)}
+.msg{font-size:1.3rem;font-weight:bold;min-height:2em}
+.msg.w{color:var(--win)}.msg.l{color:var(--lose)}
+.btns{display:flex;gap:10px}
+button{font:inherit;cursor:pointer;border:0;border-radius:14px;color:var(--on)}
+.hand{flex:1;font-size:2.6rem;padding:12px 0;background:var(--card);color:var(--text);border:2px solid var(--line)}
+.hand span{display:block;font-size:.8rem;color:var(--sub)}
+.hand:active:not(:disabled){transform:scale(.95)}
+.hand:disabled{opacity:.5;cursor:default}
+.main{background:var(--accent);padding:14px 28px;font-size:1.1rem;font-weight:bold;margin-top:8px}
+.shake{animation:sh .35s infinite}
+@keyframes sh{50%{transform:translateY(-12px) rotate(8deg)}}
+.big{font-size:4rem}
+.hidden{display:none}
+</style>
+</head>
+<body>
+<main>
+<h1>✊✌️✋ じゃんけんトーナメント</h1>
+<div class="sub">5本先取で勝ち上がれ！全6試合</div>
+<div class="stages" id="stages"></div>
+
+<section id="start" class="card">
+<div class="big">🏆</div>
+<p>1回戦から決勝まで、5本先取で勝ち抜こう。<br>負けたらそこで終了です。</p>
+<button class="main" id="startBtn">スタート</button>
+</section>
+
+<section id="game" class="hidden">
+<div class="card">
+<div class="msg" id="stageName"></div>
+<div class="score">
+<div><span>あなた</span><b id="ys">0</b></div>
+<div>vs</div>
+<div><span id="oppName">相手</span><b id="cs">0</b></div>
+</div>
+</div>
+<div class="card">
+<div class="arena"><div id="yh">❔</div><div id="ch">❔</div></div>
+<div class="msg" id="msg">手を選んでね</div>
+</div>
+<div class="btns">
+<button class="hand" data-h="0">✊<span>グー</span></button>
+<button class="hand" data-h="1">✌️<span>チョキ</span></button>
+<button class="hand" data-h="2">✋<span>パー</span></button>
+</div>
+<button class="main hidden" id="nextBtn"></button>
+</section>
+
+<section id="end" class="card hidden">
+<div class="big" id="endIcon"></div>
+<h2 id="endTitle"></h2>
+<p id="endText" class="sub"></p>
+<button class="main" id="again"></button>
+</section>
+</main>
+<script>
+var STAGES=["1回戦","2回戦","3回戦","準々決勝","準決勝","決勝"];
+var OPP=["スライム🟢","ゴブリン👺","ロボット🤖","ドラゴン🐲","魔王😈","じゃんけん神👑"];
+var HANDS=["✊","✌️","✋"],NAMES=["グー","チョキ","パー"];
+var stage=0,ys=0,cs=0,busy=false;
+var $=function(id){return document.getElementById(id)};
+
+function renderStages(){
+  var s=$("stages");s.innerHTML="";
+  STAGES.forEach(function(n,i){
+    var d=document.createElement("div");d.textContent=n;
+    if(i<stage)d.className="done";else if(i===stage)d.className="now";
+    s.appendChild(d);
+  });
+}
+function show(id){["start","game","end"].forEach(function(x){$(x).classList.toggle("hidden",x!==id)})}
+function setMsg(t,c){var m=$("msg");m.textContent=t;m.className="msg "+(c||"")}
+function startMatch(){
+  ys=0;cs=0;busy=false;
+  $("ys").textContent=0;$("cs").textContent=0;
+  $("stageName").textContent=STAGES[stage];
+  $("oppName").textContent=OPP[stage];
+  $("yh").textContent="❔";$("ch").textContent="❔";
+  $("nextBtn").classList.add("hidden");
+  setHands(false);setMsg("手を選んでね");
+  renderStages();show("game");
+}
+function setHands(dis){document.querySelectorAll(".hand").forEach(function(b){b.disabled=dis})}
+var ac=null;
+function tone(f,t,d,type){var o=ac.createOscillator(),g=ac.createGain(),n=ac.currentTime+t;o.type=type;o.frequency.value=f;g.gain.setValueAtTime(.2,n);g.gain.exponentialRampToValueAtTime(.001,n+d);o.connect(g);g.connect(ac.destination);o.start(n);o.stop(n+d)}
+function sfx(k){try{if(!ac)return;if(k==="win"){tone(660,0,.15,"triangle");tone(880,.12,.25,"triangle")}else{[523,659,784,1047].forEach(function(f,i){tone(f,i*.13,.3,"triangle")});tone(1047,.52,.5,"triangle")}}catch(e){}}
+function play(h){
+  if(busy)return;busy=true;setHands(true);
+  try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();if(ac.state==="suspended")ac.resume()}catch(e){ac=null}
+  var c=Math.floor(Math.random()*3);
+  $("yh").textContent="✊";$("ch").textContent="✊";
+  $("yh").classList.add("shake");$("ch").classList.add("shake");
+  setMsg("じゃん…けん…");
+  setTimeout(function(){
+    $("yh").classList.remove("shake");$("ch").classList.remove("shake");
+    $("yh").textContent=HANDS[h];$("ch").textContent=HANDS[c];
+    var r=(h-c+3)%3;
+    if(r===0){setMsg("あいこ！もう一回","");busy=false;setHands(false);return}
+    if(r===2){ys++;$("ys").textContent=ys;setMsg("勝ち！","w");sfx(ys>=5?"fanfare":"win")}
+    else{cs++;$("cs").textContent=cs;setMsg("負け…","l")}
+    if(ys>=5||cs>=5){finishMatch(ys>=5)}else{busy=false;setHands(false)}
+  },900);
+}
+function finishMatch(won){
+  var b=$("nextBtn");b.classList.remove("hidden");
+  if(won){
+    setMsg(STAGES[stage]+"を突破！🎉","w");
+    if(stage===STAGES.length-1){b.textContent="結果を見る";b.onclick=function(){ending(true)}}
+    else{b.textContent="次へ："+STAGES[stage+1];b.onclick=function(){stage++;startMatch()}}
+  }else{
+    setMsg(STAGES[stage]+"で敗退…","l");
+    b.textContent="結果を見る";b.onclick=function(){ending(false)};
+  }
+}
+function ending(won){
+  show("end");
+  $("endIcon").textContent=won?"🏆":"😢";
+  $("endTitle").textContent=won?"優勝おめでとう！":STAGES[stage]+"で敗退";
+  $("endText").textContent=won?"全6試合を勝ち抜きました！":"最終スコア "+ys+" - "+cs;
+  $("again").textContent=won?"もう一度挑戦":"1回戦からやり直す";
+  if(won){stage=STAGES.length}
+  renderStages();
+}
+$("startBtn").onclick=function(){stage=0;startMatch()};
+$("again").onclick=function(){stage=0;startMatch()};
+document.querySelectorAll(".hand").forEach(function(b){b.onclick=function(){play(+b.dataset.h)}});
+renderStages();
+</script>
+</body>
+</html>
